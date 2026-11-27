@@ -11,6 +11,8 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronUp, ChevronDown, Download } from "lucide-react";
 import { getSales } from "@/api/sales";
+import { getAllMachineSlots } from "@/api/machines";
+import { getProducts } from "@/api/products";
 import { startOfDay, format } from "date-fns";
 
 interface Column {
@@ -45,7 +47,7 @@ export const ExportConfigDialog = ({ open, onOpenChange, onExport }: ExportConfi
       });
 
       if (salesData && salesData.length > 0) {
-        const sampleRecord = salesData[0];
+        const sampleRecord = enrichRecordWithProducts(salesData[0], new Map());
         const availableColumns = Object.keys(sampleRecord)
           .filter(key => !isExcludedColumn(key))
           .map(key => ({
@@ -113,18 +115,46 @@ export const ExportConfigDialog = ({ open, onOpenChange, onExport }: ExportConfi
     setIsExporting(false);
   };
 
+  const enrichRecordWithProducts = (
+    row: Record<string, any>,
+    machineSlotMap: Map<string, string[]>
+  ) => {
+    const mid = String(row.machine_id ?? '');
+    const assigned = machineSlotMap.get(mid) ?? [];
+    return {
+      ...row,
+      assigned_products: assigned.join('; '),
+    };
+  };
+
   const exportConfiguredCSV = async (selectedColumns: string[]) => {
-    const salesData = await getSales({
-      start_date: "01.01.1970.",
-      end_date: format(startOfDay(new Date()), "dd.MM.yyyy.")
-    });
+    const [salesData, products, slots] = await Promise.all([
+      getSales({
+        start_date: "01.01.1970.",
+        end_date: format(startOfDay(new Date()), "dd.MM.yyyy.")
+      }),
+      getProducts(),
+      getAllMachineSlots(),
+    ]);
 
     if (!salesData || salesData.length === 0) {
       throw new Error('No sales data available');
     }
 
+    const byKey = new Map(products.map(p => [p.key, p]));
+    const machineSlotMap = new Map<string, string[]>();
+    for (const s of slots) {
+      const prod = byKey.get(s.product_key);
+      if (!prod) continue;
+      const mid = String(s.machine_id);
+      const list = machineSlotMap.get(mid) ?? [];
+      list.push(`Slot ${s.slot}: ${prod.name}${prod.category ? ` [${prod.category}]` : ''} (${prod.key})`);
+      machineSlotMap.set(mid, list);
+    }
+
     // Filter and reorder data based on selected columns
-    const filteredData = salesData.map(row => {
+    const filteredData = salesData.map(rawRow => {
+      const row = enrichRecordWithProducts(rawRow, machineSlotMap);
       const filteredRow: any = {};
       selectedColumns.forEach(col => {
         filteredRow[col] = row[col];

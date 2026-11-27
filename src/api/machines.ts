@@ -155,6 +155,28 @@ export const updateMachineSlots = async (machine_id: string, slots: Record<numbe
   }
 };
 
+export interface MachineSlotRecord {
+  machine_id: number;
+  slot: number;
+  product_key: string;
+}
+
+export const getAllMachineSlots = async (): Promise<MachineSlotRecord[]> => {
+  const token = localStorage.getItem(TOKEN());
+  const config = {
+    ...getAuthConfig(token!),
+    url: HOST + '/MachineSlots'
+  };
+
+  try {
+    const { data } = await axios.request(config);
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    handle401(error);
+    return [];
+  }
+};
+
 export const getMachineSlots = async (machine_id: string) => {
   const token = localStorage.getItem(TOKEN());
   const config = {

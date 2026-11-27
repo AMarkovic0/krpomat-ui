@@ -102,7 +102,7 @@ export function VendingMachineSettings({
             if (slot.product_key) {
               const product = productsData.find((p) => p.key === slot.product_key);
               if (product) {
-                assignments[slotIndex] = String(product.id);
+                assignments[slotIndex] = product.key;
               }
             } else {
               assignments[slotIndex] = "none";
@@ -207,13 +207,8 @@ export function VendingMachineSettings({
       if (slotProductsChanged) {
         const slotsWithKeys: Record<number, string> = {};
         for (let index = 0; index < parsedSlots; index++) {
-          const productId = selectedProducts[index];
-          if (productId && productId !== "none") {
-            const product = products.find((p) => String(p.id) === productId);
-            slotsWithKeys[index] = product ? product.key : "none";
-          } else {
-            slotsWithKeys[index] = "none";
-          }
+          const productKey = selectedProducts[index];
+          slotsWithKeys[index] = productKey && productKey !== "none" ? productKey : "none";
         }
         const result = await updateMachineSlots(id, slotsWithKeys);
         if (result?.error) {
@@ -374,8 +369,8 @@ export function VendingMachineSettings({
                 <SelectContent>
                   <SelectItem value="none">No product</SelectItem>
                   {products.map((product) => (
-                    <SelectItem key={String(product.id)} value={String(product.id)}>
-                      {product.name} - ${product.price}
+                    <SelectItem key={product.key} value={product.key}>
+                      {product.name}{product.category ? ` [${product.category}]` : ""} - {product.price} RSD
                     </SelectItem>
                   ))}
                 </SelectContent>

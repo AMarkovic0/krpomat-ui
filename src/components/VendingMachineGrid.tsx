@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { calculateOfflineCount } from "@/utils/offlineCalculations";
 import { DateRange } from "react-day-picker";
+import { type Product } from "@/api/products";
 
 interface VendingMachine {
   id: string;
@@ -36,6 +37,7 @@ interface VendingMachineGridProps {
   };
   onlineStateHistory?: OnlineStateHistory[];
   dateRange?: DateRange | undefined;
+  machineSlotProducts?: Record<string, Record<number, Product>>;
 }
 
 export function VendingMachineGrid({
@@ -45,6 +47,7 @@ export function VendingMachineGrid({
   avgSales,
   onlineStateHistory = [],
   dateRange,
+  machineSlotProducts = {},
 }: VendingMachineGridProps) {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [showOffline, setShowOffline] = React.useState(false);
@@ -152,6 +155,7 @@ export function VendingMachineGrid({
               phoneNumber={machine.phoneNumber || ""}
               companyName={machine.companyName}
               avgSales={avgSales}
+              slotProducts={machineSlotProducts[String(machine.id)]}
               isSelected={machine.id === selectedMachine}
               onClick={() => onMachineSelect(machine.id)}
             />

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { VendingMachineSettings, type MachineSettingsUpdates } from "./VendingMachineSettings";
 import { VendingMachineProducts } from "./VendingMachineProducts";
+import { type Product } from "@/api/products";
 
 interface AverageSale {
   monthly: { [machineId: string]: number };
@@ -24,6 +25,7 @@ interface VendingMachineCardProps {
   companyName: string;
   phoneNumber: string;
   avgSales: AverageSale;
+  slotProducts?: Record<number, Product>;
 }
 
 export function VendingMachineCard({
@@ -40,6 +42,7 @@ export function VendingMachineCard({
   companyName: initialCompanyName,
   phoneNumber: initialPhoneNumber,
   avgSales,
+  slotProducts = {},
 }: VendingMachineCardProps) {
   const [name, setName] = React.useState(initialName);
   const [companyName, setCompanyName] = React.useState(initialCompanyName);
@@ -112,10 +115,15 @@ export function VendingMachineCard({
     return Array.from({ length: totalSlots }).map((_, index) => {
       // Calculate if this slot should be filled
       const isFilled = index < stockLevel.length ? stockLevel[index] : false;
+      const prod = slotProducts[index + 1];
+      const title = prod
+        ? `Slot ${index + 1}: ${prod.name}${prod.category ? ` [${prod.category}]` : ""} (${prod.key})`
+        : `Slot ${index + 1}: Unassigned`;
 
       return (
         <div
           key={index}
+          title={title}
           className={cn(
             "h-2 w-2 rounded-full",
             isFilled

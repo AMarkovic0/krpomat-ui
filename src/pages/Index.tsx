@@ -1,5 +1,5 @@
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { SearchBar } from "@/components/SearchBar";
 import { DateRange } from "react-day-picker";
 import { subDays } from "date-fns";
@@ -13,6 +13,8 @@ import { useMachines } from "@/hooks/useMachines";
 import { useSalesData } from "@/hooks/useSalesData";
 import { calculateAverages } from "@/utils/salesCalculations";
 import { ExportSalesButton } from "@/components/ExportSalesButton";
+import { getAllMachineSlots } from "@/api/machines";
+import { getProducts, type Product } from "@/api/products";
 
 const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -21,9 +23,36 @@ const Index = () => {
     to: new Date()
   });
   const [selectedMachine, setSelectedMachine] = useState<string | null>(null);
+  const [machineSlotProducts, setMachineSlotProducts] = useState<
+    Record<string, Record<number, Product>>
+  >({});
 
   const { machines, filteredMachines, filterMachines } = useMachines();
   const { salesData, avgSales, onlineStateHistory } = useSalesData(date, selectedMachine);
+
+  useEffect(() => {
+    const loadSlotProducts = async () => {
+      try {
+        const [products, slots] = await Promise.all([
+          getProducts(),
+          getAllMachineSlots(),
+        ]);
+        const byKey = new Map(products.map((p) => [p.key, p]));
+        const grouped: Record<string, Record<number, Product>> = {};
+        for (const entry of slots) {
+          const product = byKey.get(entry.product_key);
+          if (!product) continue;
+          const mid = String(entry.machine_id);
+          if (!grouped[mid]) grouped[mid] = {};
+          grouped[mid][entry.slot] = product;
+        }
+        setMachineSlotProducts(grouped);
+      } catch (error) {
+        console.error("Failed to load machine slot products:", error);
+      }
+    };
+    loadSlotProducts();
+  }, []);
 
   const searchQueryChangeHandler = useCallback((query: string) => {
     setSearchQuery(query);
@@ -101,6 +130,7 @@ const Index = () => {
         avgSales={avgSales}
         onlineStateHistory={onlineStateHistory}
         dateRange={date}
+        machineSlotProducts={machineSlotProducts}
       />
     </div>
   );

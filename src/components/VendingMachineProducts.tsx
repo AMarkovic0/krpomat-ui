@@ -55,10 +55,9 @@ export function VendingMachineProducts({
             // Slots from server are 1-indexed, convert to 0-indexed for our state
             const slotIndex = slot.slot - 1;
             if (slot.product_key) {
-              // Find the product ID from the key
               const product = productsData.find(p => p.key === slot.product_key);
               if (product) {
-                assignments[slotIndex] = String(product.id);
+                assignments[slotIndex] = product.key;
               }
             } else {
               assignments[slotIndex] = 'none';
@@ -84,17 +83,10 @@ export function VendingMachineProducts({
   const handleSave = async () => {
     setLoading(true);
     try {
-      // Convert product IDs to product keys for the API
+      // Convert slot selections (product keys) for the API
       const slotsWithKeys: Record<number, string> = {};
-      Object.entries(selectedProducts).forEach(([slotIndex, productId]) => {
-        if (productId && productId !== 'none') {
-          const product = products.find(p => String(p.id) === productId);
-          if (product) {
-            slotsWithKeys[parseInt(slotIndex)] = product.key;
-          }
-        } else {
-          slotsWithKeys[parseInt(slotIndex)] = 'none';
-        }
+      Object.entries(selectedProducts).forEach(([slotIndex, productKey]) => {
+        slotsWithKeys[parseInt(slotIndex)] = productKey && productKey !== 'none' ? productKey : 'none';
       });
 
       const result = await updateMachineSlots(id, slotsWithKeys);
@@ -125,11 +117,9 @@ export function VendingMachineProducts({
   };
 
   const getProductKey = (slotIndex: number): string => {
-    const productId = selectedProducts[slotIndex];
-    if (!productId || productId === "none") return "No product";
-    
-    const product = products.find(p => String(p.id) === productId);
-    return product?.key || "Unknown";
+    const productKey = selectedProducts[slotIndex];
+    if (!productKey || productKey === "none") return "No product";
+    return productKey;
   };
 
   return (
@@ -180,8 +170,8 @@ export function VendingMachineProducts({
                   <SelectContent>
                     <SelectItem key="none" value="none">No product</SelectItem>
                     {products.map((product) => (
-                      <SelectItem key={String(product.id)} value={String(product.id)}>
-                        {product.name} - ${product.price} (Key: {product.key})
+                      <SelectItem key={product.key} value={product.key}>
+                        {product.name}{product.category ? ` [${product.category}]` : ""} - {product.price} RSD (Key: {product.key})
                       </SelectItem>
                     ))}
                   </SelectContent>
