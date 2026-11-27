@@ -2,7 +2,7 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { VendingMachineSettings } from "./VendingMachineSettings";
+import { VendingMachineSettings, type MachineSettingsUpdates } from "./VendingMachineSettings";
 import { VendingMachineProducts } from "./VendingMachineProducts";
 
 interface AverageSale {
@@ -28,7 +28,7 @@ interface VendingMachineCardProps {
 
 export function VendingMachineCard({
   id,
-  name,
+  name: initialName,
   location,
   isOnline,
   lastSeen,
@@ -37,31 +37,66 @@ export function VendingMachineCard({
   filledSlots = [0, 2, 4],
   isSelected,
   onClick,
-  companyName,
-  phoneNumber,
+  companyName: initialCompanyName,
+  phoneNumber: initialPhoneNumber,
   avgSales,
 }: VendingMachineCardProps) {
+  const [name, setName] = React.useState(initialName);
+  const [companyName, setCompanyName] = React.useState(initialCompanyName);
+  const [phoneNumber, setPhoneNumber] = React.useState(initialPhoneNumber);
   const [stockLevel, setStockLevel] = React.useState(initialStockLevel);
   const [totalSlots, setTotalSlots] = React.useState(initialTotalSlots);
+
+  React.useEffect(() => {
+    setName(initialName);
+  }, [initialName]);
+
+  React.useEffect(() => {
+    setCompanyName(initialCompanyName);
+  }, [initialCompanyName]);
+
+  React.useEffect(() => {
+    setPhoneNumber(initialPhoneNumber);
+  }, [initialPhoneNumber]);
+
+  React.useEffect(() => {
+    setStockLevel(initialStockLevel);
+  }, [initialStockLevel]);
+
+  React.useEffect(() => {
+    setTotalSlots(initialTotalSlots);
+  }, [initialTotalSlots]);
 
   const round2 = (num) => {
     return Math.round((num + Number.EPSILON) * 100) / 100;
   };
 
-  const handleSettingsUpdate = (newSlots: number) => {
-    setTotalSlots(newSlots);
-    // Adjust stock level array to match new slot count
-    const newStockLevel = [...stockLevel];
-    if (newSlots > stockLevel.length) {
-      // Add new slots as empty (false)
-      for (let i = stockLevel.length; i < newSlots; i++) {
-        newStockLevel.push(false);
-      }
-    } else if (newSlots < stockLevel.length) {
-      // Remove excess slots
-      newStockLevel.splice(newSlots);
+  const handleSettingsUpdate = (updates: MachineSettingsUpdates) => {
+    if (updates.name !== undefined) {
+      setName(updates.name);
     }
-    setStockLevel(newStockLevel);
+    if (updates.companyName !== undefined) {
+      setCompanyName(updates.companyName);
+    }
+    if (updates.phone !== undefined) {
+      setPhoneNumber(updates.phone);
+    }
+    if (updates.slots !== undefined) {
+      const newSlots = updates.slots;
+      setTotalSlots(newSlots);
+      // Adjust stock level array to match new slot count
+      const newStockLevel = [...stockLevel];
+      if (newSlots > stockLevel.length) {
+        // Add new slots as empty (false)
+        for (let i = stockLevel.length; i < newSlots; i++) {
+          newStockLevel.push(false);
+        }
+      } else if (newSlots < stockLevel.length) {
+        // Remove excess slots
+        newStockLevel.splice(newSlots);
+      }
+      setStockLevel(newStockLevel);
+    }
   };
 
   const getLastSeenString = (date) => {

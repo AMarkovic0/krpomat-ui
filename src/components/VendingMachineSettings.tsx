@@ -18,10 +18,24 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Settings, Trash2 } from "lucide-react";
-import { deleteMachine } from "../api";
+import {
+  deleteMachine,
+  editMachine,
+  getMachineSlots,
+  getUsers,
+  updateMachineConfig,
+  updateMachineSlots,
+} from "../api";
 import { getProducts, type Product } from "../api/products";
 import { useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
+
+export interface MachineSettingsUpdates {
+  name?: string;
+  phone?: string;
+  companyName?: string;
+  slots?: number;
+}
 
 interface VendingMachineSettingsProps {
   id: string;
@@ -29,7 +43,7 @@ interface VendingMachineSettingsProps {
   initialPhone?: string;
   initialSlots: number;
   initialCompanyName: string;
-  onSave?: (newSlots: number) => void;
+  onSave?: (updates: MachineSettingsUpdates) => void;
 }
 
 export function VendingMachineSettings({
@@ -45,25 +59,68 @@ export function VendingMachineSettings({
   const [slots, setSlots] = useState(initialSlots.toString());
   const [companyName, setCompanyName] = useState(initialCompanyName);
   const [open, setOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
+  const [users, setUsers] = useState<string[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Record<number, string>>({});
+  const [initialSelectedProducts, setInitialSelectedProducts] = useState<Record<number, string>>({});
   const navigate = useNavigate();
+  const isAdmin = localStorage.getItem("username") === "admin";
 
   useEffect(() => {
-    const fetchProducts = async () => {
+    if (!open) return;
+
+    setName(initialName);
+    setPhone(initialPhone);
+    setSlots(initialSlots.toString());
+    setCompanyName(initialCompanyName);
+
+    const fetchData = async () => {
       try {
-        const productsData = await getProducts();
+        const [productsData, slotsData, usersData] = await Promise.all([
+          getProducts(),
+          getMachineSlots(id),
+          isAdmin ? getUsers() : Promise.resolve([]),
+        ]);
         setProducts(productsData);
+        if (isAdmin && Array.isArray(usersData)) {
+          const uniqueUsers = Array.from(
+            new Set(
+              initialCompanyName && !usersData.includes(initialCompanyName)
+                ? [initialCompanyName, ...usersData]
+                : usersData
+            )
+          );
+          setUsers(uniqueUsers);
+        }
+
+        if (slotsData && !slotsData.error && Array.isArray(slotsData)) {
+          const assignments: Record<number, string> = {};
+          slotsData.forEach((slot: { slot: number; product_key: string | null }) => {
+            const slotIndex = slot.slot - 1;
+            if (slot.product_key) {
+              const product = productsData.find((p) => p.key === slot.product_key);
+              if (product) {
+                assignments[slotIndex] = String(product.id);
+              }
+            } else {
+              assignments[slotIndex] = "none";
+            }
+          });
+          setSelectedProducts(assignments);
+          setInitialSelectedProducts(assignments);
+        } else {
+          setSelectedProducts({});
+          setInitialSelectedProducts({});
+        }
       } catch (error) {
-        console.error("Error fetching products:", error);
+        console.error("Error fetching products or slots:", error);
       }
     };
 
-    if (open) {
-      fetchProducts();
-    }
-  }, [open]);
+    fetchData();
+  }, [open, id, initialName, initialPhone, initialSlots, initialCompanyName]);
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Only allow numbers and basic phone number characters
@@ -78,15 +135,112 @@ export function VendingMachineSettings({
     }
   };
 
-  const handleSave = () => {
-    console.log("Saving settings for machine", id, {
-      name,
-      phone,
-      slots: parseInt(slots),
-      companyName,
-    });
-    onSave?.(parseInt(slots));
-    setOpen(false);
+  const handleSave = async () => {
+    const parsedSlots = parseInt(slots, 10);
+    if (!name.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Validation error",
+        description: "Machine name cannot be empty",
+      });
+      return;
+    }
+    if (isNaN(parsedSlots) || parsedSlots < 1 || parsedSlots > 5) {
+      toast({
+        variant: "destructive",
+        title: "Validation error",
+        description: "Slots must be between 1 and 5",
+      });
+      return;
+    }
+
+    const nameChanged = name !== initialName;
+    const phoneChanged = phone !== initialPhone;
+    const companyChanged = companyName !== initialCompanyName;
+    const slotsCountChanged = parsedSlots !== initialSlots;
+
+    const slotProductsChanged = Array.from({ length: parsedSlots }, (_, index) => {
+      const currentVal = selectedProducts[index] || "none";
+      const initialVal = initialSelectedProducts[index] || "none";
+      return currentVal !== initialVal;
+    }).some(Boolean);
+
+    if (
+      !nameChanged &&
+      !phoneChanged &&
+      !companyChanged &&
+      !slotsCountChanged &&
+      !slotProductsChanged
+    ) {
+      setOpen(false);
+      return;
+    }
+
+    setIsSaving(true);
+    const errors: string[] = [];
+    const appliedUpdates: MachineSettingsUpdates = {};
+
+    try {
+      if (nameChanged || phoneChanged) {
+        const result = await editMachine(id, name, parsedSlots, phone);
+        if (result?.error) {
+          errors.push(`Name/Phone: ${result.error}`);
+        } else {
+          if (nameChanged) appliedUpdates.name = name;
+          if (phoneChanged) appliedUpdates.phone = phone;
+        }
+      }
+
+      if (companyChanged || slotsCountChanged) {
+        const result = await updateMachineConfig(id, {
+          ...(companyChanged ? { username: companyName } : {}),
+          ...(slotsCountChanged ? { num_of_prod: parsedSlots } : {}),
+        });
+        if (result?.error) {
+          errors.push(`Config: ${result.error}`);
+        } else {
+          if (companyChanged) appliedUpdates.companyName = companyName;
+          if (slotsCountChanged) appliedUpdates.slots = parsedSlots;
+        }
+      }
+
+      if (slotProductsChanged) {
+        const slotsWithKeys: Record<number, string> = {};
+        for (let index = 0; index < parsedSlots; index++) {
+          const productId = selectedProducts[index];
+          if (productId && productId !== "none") {
+            const product = products.find((p) => String(p.id) === productId);
+            slotsWithKeys[index] = product ? product.key : "none";
+          } else {
+            slotsWithKeys[index] = "none";
+          }
+        }
+        const result = await updateMachineSlots(id, slotsWithKeys);
+        if (result?.error) {
+          errors.push(`Slot products: ${result.error}`);
+        }
+      }
+
+      if (Object.keys(appliedUpdates).length > 0) {
+        onSave?.(appliedUpdates);
+      }
+
+      if (errors.length > 0) {
+        toast({
+          variant: "destructive",
+          title: "Partial or failed update",
+          description: errors.join("; "),
+        });
+      } else {
+        toast({
+          title: "Success",
+          description: "Machine settings updated successfully",
+        });
+        setOpen(false);
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -152,12 +306,27 @@ export function VendingMachineSettings({
             <label htmlFor="companyName" className="text-right">
               Company
             </label>
-            <Input
-              id="companyName"
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-              className="col-span-3"
-            />
+            {isAdmin ? (
+              <Select value={companyName} onValueChange={setCompanyName}>
+                <SelectTrigger id="companyName" className="col-span-3">
+                  <SelectValue placeholder="Select company" />
+                </SelectTrigger>
+                <SelectContent>
+                  {users.map((user) => (
+                    <SelectItem key={user} value={user}>
+                      {user}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                id="companyName"
+                value={companyName}
+                disabled
+                className="col-span-3"
+              />
+            )}
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <label htmlFor="phone" className="text-right">
@@ -205,7 +374,7 @@ export function VendingMachineSettings({
                 <SelectContent>
                   <SelectItem value="none">No product</SelectItem>
                   {products.map((product) => (
-                    <SelectItem key={product.id} value={product.id}>
+                    <SelectItem key={String(product.id)} value={String(product.id)}>
                       {product.name} - ${product.price}
                     </SelectItem>
                   ))}
@@ -218,13 +387,15 @@ export function VendingMachineSettings({
           <Button 
             variant="destructive" 
             onClick={handleDelete}
-            disabled={isDeleting}
+            disabled={isDeleting || isSaving}
             className="flex items-center"
           >
             <Trash2 className="h-4 w-4 mr-2" />
             Delete
           </Button>
-          <Button onClick={handleSave}>Save changes</Button>
+          <Button onClick={handleSave} disabled={isSaving || isDeleting}>
+            {isSaving ? "Saving..." : "Save changes"}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

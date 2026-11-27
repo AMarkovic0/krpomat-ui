@@ -43,25 +43,74 @@ export const addMachine = async (machine_id: string, machine_name: string, usern
   }
 };
 
-export const editMachine = async (machine_id: string, machine_name: string, num_of_prod: number, phone: string) => {
+const extractApiError = (error: unknown, fallback: string): string => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { message?: string; error?: string } | string | undefined;
+    if (typeof data === 'string' && data.trim()) return data;
+    if (data && typeof data === 'object') {
+      return data.message || data.error || error.message || fallback;
+    }
+    return error.message || fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
+
+const postMachineUpdate = async (
+  endpoint: string,
+  payload: Record<string, unknown>,
+  fallbackError: string
+) => {
   const token = localStorage.getItem(TOKEN());
   const config = {
     ...getAuthConfig(token!, 'post'),
-    url: HOST + '/EditMachineName',
-    data: {
-      id: +machine_id,
-      machine_name,
-      num_of_prod: +num_of_prod,
-      phone_number: phone
-    }
+    url: HOST + endpoint,
+    data: payload
   };
 
   try {
     const { data } = await axios.request(config);
-    return data;
+    return data ?? {};
   } catch (error) {
-    return error;
+    handle401(error);
+    return { error: extractApiError(error, fallbackError) };
   }
+};
+
+export const editMachine = async (
+  machine_id: string,
+  machine_name: string,
+  num_of_prod: number,
+  phone: string
+) =>
+  postMachineUpdate(
+    '/EditMachineName',
+    {
+      id: +machine_id,
+      machine_name,
+      num_of_prod: +num_of_prod,
+      phone_number: phone
+    },
+    'Failed to update machine name and phone'
+  );
+
+export interface UpdateMachineConfigPayload {
+  username?: string;
+  num_of_prod?: number;
+}
+
+export const updateMachineConfig = async (
+  machine_id: string,
+  config: UpdateMachineConfigPayload
+) => {
+  const payload: Record<string, unknown> = { id: +machine_id };
+  if (config.username !== undefined) payload.username = config.username;
+  if (config.num_of_prod !== undefined) payload.num_of_prod = +config.num_of_prod;
+
+  return postMachineUpdate(
+    '/UpdateMachineConfig',
+    payload,
+    'Failed to update machine config'
+  );
 };
 
 export const deleteMachine = async (machine_id: string) => {
