@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { TOKEN } from "./utils";
 import { Header } from "./components/Header";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
@@ -12,7 +13,7 @@ import Users from "./pages/Users";
 import Products from "./pages/Products";
 
 const isAuthenticated = () =>
-  localStorage.getItem("isAuth") === "true" && Boolean(localStorage.getItem("token"));
+  localStorage.getItem("isAuth") === "true" && Boolean(localStorage.getItem(TOKEN()));
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   if (!isAuthenticated()) return <Navigate to="/login" />;

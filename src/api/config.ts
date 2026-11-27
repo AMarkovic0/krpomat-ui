@@ -1,9 +1,8 @@
 export const isProd = () => process.env.NODE_ENV === "production";
 
-const HOST_ADDRESS = isProd() ? "app.krpomat.rs" : "localhost";
-const HOST_PORT = isProd() ? 443 : 5000;
-const PROTOCOL = isProd() ? "https://" : "http://";
-export const HOST = PROTOCOL + HOST_ADDRESS + ":" + HOST_PORT + "/api/v1";
+export const HOST = isProd()
+  ? (typeof window !== "undefined" ? `${window.location.origin}/api/v1` : "https://app.krpomat.rs:443/api/v1")
+  : "http://localhost:5000/api/v1";
 
 export const getAuthConfig = (token: string, method: string = 'get') => ({
   method,
