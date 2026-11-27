@@ -5,13 +5,12 @@ import { TOKEN } from '../utils';
 import { redirectToLogin } from '../utils/navigation';
 
 export const login = async (username: string, password: string) => {
-  try {
-    const { data } = await axios.post(HOST + "/login", { username, password });
-    return data;
-  } catch (error) {
+  const { data } = await axios.post(HOST + "/login", { username, password });
+  if (!data?.token) {
     localStorage.setItem("isAuth", "false");
-    return {};
+    throw new Error("Invalid credentials");
   }
+  return data;
 };
 
 export const refresh = async (username: string, token: string) => {
@@ -23,18 +22,22 @@ export const refresh = async (username: string, token: string) => {
   }
 };
 
-export function handle401(error: any) {
-  if (!error?.response) return;
+export async function handle401(error: any) {
+  if (!error?.response || error.response.status !== 401) return;
 
-  if (error.response.status === 401) {
-    const usr = localStorage.getItem("username");
-    const token = localStorage.getItem("token");
+  const usr = localStorage.getItem("username");
+  const token = localStorage.getItem(TOKEN());
 
-    if (!token) {
-      localStorage.setItem("isAuth", "false");
-      redirectToLogin();
-    } else {
-      refresh(usr!, token!);
+  if (usr && token) {
+    const refreshed = await refresh(usr, token);
+    if (refreshed?.token) {
+      localStorage.setItem(TOKEN(), refreshed.token);
+      return;
     }
   }
+
+  localStorage.setItem("isAuth", "false");
+  localStorage.removeItem(TOKEN());
+  localStorage.removeItem("username");
+  redirectToLogin();
 }

@@ -11,14 +11,17 @@ import Login from "./pages/Login";
 import Users from "./pages/Users";
 import Products from "./pages/Products";
 
+const isAuthenticated = () =>
+  localStorage.getItem("isAuth") === "true" && Boolean(localStorage.getItem("token"));
+
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  if (localStorage.getItem("isAuth") !== "true") return <Navigate to="/login" />;
+  if (!isAuthenticated()) return <Navigate to="/login" />;
   return <>{children}</>;
 };
 
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin } = useAuth();
-  if (localStorage.getItem("isAuth") !== "true") return <Navigate to="/login" />;
+  if (!isAuthenticated()) return <Navigate to="/login" />;
   if (!isAdmin) return <Navigate to="/" />;
   return <>{children}</>;
 };

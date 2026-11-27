@@ -18,11 +18,6 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const mockUsers = [
-  { id: "1", email: "admin@example.com", password: "admin123", role: "admin" as const },
-  { id: "2", email: "user@example.com", password: "user123", role: "user" as const },
-];
-
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
 
@@ -30,22 +25,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const isAuth = localStorage.getItem("isAuth") === "true";
     const username = localStorage.getItem("username");
-    
-    if (isAuth && username) {
+    const token = localStorage.getItem(TOKEN());
+
+    if (isAuth && username && token) {
       setUser({
         id: String(Date.now()), // We don't have the actual ID stored, so generate one
         email: username,
         role: username === "admin" ? "admin" : "user"
       });
+    } else {
+      localStorage.setItem("isAuth", "false");
     }
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     try {
       const data = await login_api(email, password);
-      
-      if (!data || typeof data === 'undefined') {
+
+      if (!data?.token || !data?.username) {
         localStorage.setItem("isAuth", "false");
+        localStorage.removeItem(TOKEN());
+        localStorage.removeItem("username");
         setUser(null);
         throw new Error("Invalid credentials");
       }
@@ -53,7 +53,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       localStorage.setItem("isAuth", "true");
       localStorage.setItem("username", data.username);
       localStorage.setItem(TOKEN(), data.token);
-      
+
       setUser({
         id: data.id || String(Date.now()), // Generate an ID if none provided
         email: data.username,
@@ -61,6 +61,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       });
     } catch (error) {
       localStorage.setItem("isAuth", "false");
+      localStorage.removeItem(TOKEN());
+      localStorage.removeItem("username");
       setUser(null);
       throw error;
     }
@@ -68,7 +70,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const logout = useCallback(() => {
     localStorage.setItem("isAuth", "false");
-    localStorage.setItem(TOKEN(), "");
+    localStorage.removeItem(TOKEN());
+    localStorage.removeItem("username");
     setUser(null);
   }, []);
 

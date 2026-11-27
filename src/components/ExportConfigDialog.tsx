@@ -182,7 +182,8 @@ export const ExportConfigDialog = ({ open, onOpenChange, onExport }: ExportConfi
         if (value === null || value === undefined) {
           return '';
         }
-        const stringValue = String(value);
+        const rawString = String(value);
+        const stringValue = /^[=+\-@\t\r]/.test(rawString) ? `'${rawString}` : rawString;
         if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n')) {
           return `"${stringValue.replace(/"/g, '""')}"`;
         }
