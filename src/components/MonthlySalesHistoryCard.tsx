@@ -78,7 +78,7 @@ export const MonthlySalesHistoryCard = () => {
     <Card className="min-w-[300px]">
       <CardHeader>
         <CardTitle className="text-base sm:text-lg">
-          Monthly Average Sales History (Last 12 Months)
+          Monthly Average Sales History - All Machines (Last 12 Months)
         </CardTitle>
       </CardHeader>
       <CardContent>

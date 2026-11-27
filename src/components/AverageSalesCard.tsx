@@ -16,7 +16,7 @@ export const AverageSalesCard = ({
     <Card className="w-full">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-medium">
-            {'Average Sales'}
+            {'Average Sales - All Machines'}
         </CardTitle>
       </CardHeader>
       <CardContent className="p-3 pt-0">
